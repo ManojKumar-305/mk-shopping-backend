@@ -9,11 +9,15 @@ router.get('/', async (req, res) => {
   let response = deliveryOptions;
 
   if (expand === 'estimatedDeliveryTime') {
+    const now = Date.now();
+
     response = deliveryOptions.map(option => {
-      const deliveryTimeMs = Date.now() + option.deliveryDays * 24 * 60 * 60 * 1000;
+      const estimatedDeliveryTimeMs =
+        now + option.deliveryDays * 24 * 60 * 60 * 1000;
+
       return {
         ...option.toJSON(),
-        estimatedDeliveryTimeMs: deliveryTimeMs
+        estimatedDeliveryTimeMs
       };
     });
   }

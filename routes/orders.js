@@ -36,31 +36,47 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ error: 'Cart is empty' });
   }
 
+  const orderTimeMs = Date.now();
+
   let totalCostCents = 0;
-  const products = await Promise.all(cartItems.map(async (item) => {
-    const product = await Product.findByPk(item.productId);
-    if (!product) {
-      throw new Error(`Product not found: ${item.productId}`);
-    }
-    const deliveryOption = await DeliveryOption.findByPk(item.deliveryOptionId);
-    if (!deliveryOption) {
-      throw new Error(`Invalid delivery option: ${item.deliveryOptionId}`);
-    }
-    const productCost = product.priceCents * item.quantity;
-    const shippingCost = deliveryOption.priceCents;
-    totalCostCents += productCost + shippingCost;
-    const estimatedDeliveryTimeMs = Date.now() + deliveryOption.deliveryDays * 24 * 60 * 60 * 1000;
-    return {
-      productId: item.productId,
-      quantity: item.quantity,
-      estimatedDeliveryTimeMs
-    };
-  }));
+
+  const products = await Promise.all(
+    cartItems.map(async (item) => {
+      const product = await Product.findByPk(item.productId);
+
+      if (!product) {
+        throw new Error(`Product not found: ${item.productId}`);
+      }
+
+      const deliveryOption = await DeliveryOption.findByPk(
+        item.deliveryOptionId
+      );
+
+      if (!deliveryOption) {
+        throw new Error(`Invalid delivery option: ${item.deliveryOptionId}`);
+      }
+
+      const productCost = product.priceCents * item.quantity;
+      const shippingCost = deliveryOption.priceCents;
+
+      totalCostCents += productCost + shippingCost;
+
+      const estimatedDeliveryTimeMs =
+        orderTimeMs +
+        deliveryOption.deliveryDays * 24 * 60 * 60 * 1000;
+
+      return {
+        productId: item.productId,
+        quantity: item.quantity,
+        estimatedDeliveryTimeMs
+      };
+    })
+  );
 
   totalCostCents = Math.round(totalCostCents * 1.1);
 
   const order = await Order.create({
-    orderTimeMs: Date.now(),
+    orderTimeMs,
     totalCostCents,
     products
   });

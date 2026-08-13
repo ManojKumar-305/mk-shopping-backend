@@ -17,21 +17,32 @@ import { defaultProducts } from './defaultData/defaultProducts.js';
 import { defaultDeliveryOptions } from './defaultData/defaultDeliveryOptions.js';
 import { defaultCart } from './defaultData/defaultCart.js';
 import { defaultOrders } from './defaultData/defaultOrders.js';
-// import fs from 'fs';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Middleware
-app.use(cors());
+//// ✅ CORRECT CORS (HTTPS ONLY)
+app.use(
+  cors({
+    origin: [
+      'http://localhost:5173',
+      'https://mk-shopping-9x52fi40u-manojkumars-projects-1101856b.vercel.app',
+      'https://mk-shopping-virid.vercel.app'
+    ],
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    credentials: true
+  })
+);
+
 app.use(express.json());
 
-// Serve images from the images folder
+// Serve images
 app.use('/images', express.static(path.join(__dirname, 'images')));
 
-// Use routes
+// API routes
 app.use('/api/products', productRoutes);
 app.use('/api/delivery-options', deliveryOptionRoutes);
 app.use('/api/cart-items', cartItemRoutes);
@@ -39,69 +50,42 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/reset', resetRoutes);
 app.use('/api/payment-summary', paymentSummaryRoutes);
 
+// ✅ Health check
+app.get('/', (req, res) => {
+  res.send('MK Shopping Backend is Live 🚀');
+});
 
-// // Serve static files from the dist folder
-// app.use(express.static(path.join(__dirname, 'dist')));
-
-// // Catch-all route to serve index.html for any unmatched routes
-// app.get('*', (req, res) => {
-//   const indexPath = path.join(__dirname, 'dist', 'index.html');
-//   if (fs.existsSync(indexPath)) {
-//     res.sendFile(indexPath);
-//   } else {
-//     res.status(404).send('index.html not found');
-//   }
-// });
-
-
-// Error handling middleware
-/* eslint-disable no-unused-vars */
+// Error handler
 app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(500).json({ error: 'Something went wrong!' });
 });
-/* eslint-enable no-unused-vars */
 
-// Sync database and load default data if none exist
+// DB sync + seed
 await sequelize.sync();
 
-const productCount = await Product.count();
-if (productCount === 0) {
-  const timestamp = Date.now();
+if (await Product.count() === 0) {
+  const t = Date.now();
 
-  const productsWithTimestamps = defaultProducts.map((product, index) => ({
-    ...product,
-    createdAt: new Date(timestamp + index),
-    updatedAt: new Date(timestamp + index)
-  }));
+  await Product.bulkCreate(defaultProducts.map((p, i) => ({
+    ...p, createdAt: new Date(t + i), updatedAt: new Date(t + i)
+  })));
 
-  const deliveryOptionsWithTimestamps = defaultDeliveryOptions.map((option, index) => ({
-    ...option,
-    createdAt: new Date(timestamp + index),
-    updatedAt: new Date(timestamp + index)
-  }));
+  await DeliveryOption.bulkCreate(defaultDeliveryOptions.map((d, i) => ({
+    ...d, createdAt: new Date(t + i), updatedAt: new Date(t + i)
+  })));
 
-  const cartItemsWithTimestamps = defaultCart.map((item, index) => ({
-    ...item,
-    createdAt: new Date(timestamp + index),
-    updatedAt: new Date(timestamp + index)
-  }));
+  await CartItem.bulkCreate(defaultCart.map((c, i) => ({
+    ...c, createdAt: new Date(t + i), updatedAt: new Date(t + i)
+  })));
 
-  const ordersWithTimestamps = defaultOrders.map((order, index) => ({
-    ...order,
-    createdAt: new Date(timestamp + index),
-    updatedAt: new Date(timestamp + index)
-  }));
+  await Order.bulkCreate(defaultOrders.map((o, i) => ({
+    ...o, createdAt: new Date(t + i), updatedAt: new Date(t + i)
+  })));
 
-  await Product.bulkCreate(productsWithTimestamps);
-  await DeliveryOption.bulkCreate(deliveryOptionsWithTimestamps);
-  await CartItem.bulkCreate(cartItemsWithTimestamps);
-  await Order.bulkCreate(ordersWithTimestamps);
-
-  console.log('Default data added to the database.');
+  console.log('Default data seeded');
 }
 
-// Start server
 app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+  console.log(`Server running on port ${PORT}`);
 });
